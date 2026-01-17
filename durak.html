@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дурак</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f4c3a 0%, #1a5c4a 100%);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 10px;
+        }
+
+        /* Поиск игры */
+        .search-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            text-align: center;
+        }
+
+        .search-screen h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #ffd700;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px 0;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #0f4c3a;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn.secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        /* Игровое поле */
+        .game-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .opponent-area {
+            text-align: center;
+            padding: 10px;
+        }
+
+        .opponent-hand {
+            display: flex;
+            justify-content: center;
+            gap: -20px;
+        }
+
+        .card-back {
+            width: 50px;
+            height: 70px;
+            background: linear-gradient(135deg, #8b0000 0%, #dc143c 100%);
+            border: 2px solid #ffd700;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            margin: 0 -15px;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 0.8em;
+            opacity: 0.8;
+        }
+
+        .info-value {
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        .table-area {
+            min-height: 200px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .card-pair {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            position: relative;
+        }
+
+        .card {
+            width: 60px;
+            height: 85px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .card.selected {
+            transform: translateY(-15px);
+            border-color: #ffd700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .card.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .card-rank {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .card-suit {
+            font-size: 1.5em;
+        }
+
+        .card.red {
+            color: #dc143c;
+        }
+
+        .card.black {
+            color: #000;
+        }
+
+        .player-hand {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            padding: 10px;
+            overflow-x: auto;
+        }
+
+        .trump-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .trump-card {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            justify-content: center;
+        }
+
+        .action-btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .action-btn.take {
+            background: #dc143c;
+            color: white;
+        }
+
+        .action-btn.done {
+            background: #32cd32;
+            color: white;
+        }
+
+        .action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .phase-indicator {
+            text-align: center;
+            padding: 10px;
+            background: rgba(255, 215, 0, 0.2);
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .winner-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .winner-title {
+            font-size: 3em;
+            margin-bottom: 20px;
+            animation: bounce 0.5s;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Экран поиска -->
+    <div class="search-screen" id="searchScreen">
+        <h1>🃏 Дурак</h1>
+        <p style="margin-bottom: 20px;">Классическая карточная игра</p>
+        <button class="btn" onclick="findGame()">Найти игру</button>
+        <div id="searchingBlock" class="hidden">
+            <div class="spinner"></div>
+            <p>Ищем соперника...</p>
+            <button class="btn secondary" onclick="cancelSearch()">Отмена</button>
+        </div>
+    </div>
+
+    <!-- Игровой экран -->
+    <div class="game-container hidden" id="gameScreen">
+        <div class="game-area">
+            <!-- Противник -->
+            <div class="opponent-area">
+                <div style="margin-bottom: 10px;">
+                    <strong id="opponentName">Противник</strong>
+                </div>
+                <div class="opponent-hand" id="opponentHand">
+                    <!-- Карты противника (рубашки) -->
+                </div>
+            </div>
+
+            <!-- Козырь -->
+            <div class="trump-indicator">
+                <div class="trump-card" id="trumpCard">🃏</div>
+                <div style="font-size: 0.8em;">Козырь</div>
+                <div id="deckCount" style="margin-top: 5px;">24</div>
+            </div>
+
+            <!-- Инфо -->
+            <div class="game-info">
+                <div class="info-item">
+                    <div class="info-label">Фаза</div>
+                    <div class="info-value" id="phaseText">Атака</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Твой ход</div>
+                    <div class="info-value" id="turnIndicator">✅</div>
+                </div>
+            </div>
+
+            <!-- Стол -->
+            <div class="table-area" id="tableArea">
+                <p style="opacity: 0.5;">Карты на столе появятся здесь</p>
+            </div>
+
+            <!-- Кнопки действий -->
+            <div class="action-buttons">
+                <button class="action-btn take" id="takeBtn" onclick="takeCards()" disabled>
+                    Взять карты
+                </button>
+                <button class="action-btn done" id="doneBtn" onclick="endTurn()" disabled>
+                    Бито
+                </button>
+            </div>
+
+            <!-- Твои карты -->
+            <div class="player-hand" id="playerHand">
+                <!-- Карты игрока -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран победы/поражения -->
+    <div class="winner-screen hidden" id="winnerScreen">
+        <div class="winner-title" id="winnerTitle">🎉 Победа!</div>
+        <p id="winnerText" style="font-size: 1.2em; margin-bottom: 20px;">Вы выиграли!</p>
+        <button class="btn" onclick="location.reload()">Новая игра</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        const API_URL = 'http://localhost:8080/api'; // Замени на свой URL
+        let userId = tg.initDataUnsafe?.user?.id || Math.floor(Math.random() * 1000000);
+        let userName = tg.initDataUnsafe?.user?.first_name || 'Player';
+        let gameState = null;
+        let selectedCard = null;
+        let selectedAttackIndex = null;
+        let updateInterval = null;
+
+        // Поиск игры
+        async function findGame() {
+            document.getElementById('searchingBlock').classList.remove('hidden');
+            
+            const response = await fetch(`${API_URL}/find_game`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: userId,
+                    username: tg.initDataUnsafe?.user?.username || '',
+                    first_name: userName
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.status === 'game_started') {
+                startGame();
+            } else {
+                // Ждём соперника
+                setTimeout(checkGameStatus, 2000);
+            }
+        }
+
+        async function checkGameStatus() {
+            const response = await fetch(`${API_URL}/get_state`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId })
+            });
+
+            if (response.ok) {
+                startGame();
+            } else {
+                setTimeout(checkGameStatus, 2000);
+            }
+        }
+
+        async function cancelSearch() {
+            await fetch(`${API_URL}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId })
+            });
+
+            location.reload();
+        }
+
+        function startGame() {
+            document.getElementById('searchScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            updateInterval = setInterval(updateGameState, 1000);
+            updateGameState();
+        }
+
+        async function updateGameState() {
+            const response = await fetch(`${API_URL}/get_state`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId })
+            });
+
+            if (!response.ok) return;
+
+            gameState = await response.json();
+            renderGame();
+
+            if (gameState.game_over) {
+                clearInterval(updateInterval);
+                showWinner();
+            }
+        }
+
+        function renderGame() {
+            // Противник
+            const opponentHand = document.getElementById('opponentHand');
+            opponentHand.innerHTML = '';
+            for (let i = 0; i < gameState.opponent_hand_count; i++) {
+                opponentHand.innerHTML += '<div class="card-back">🂠</div>';
+            }
+
+            // Козырь
+            if (gameState.trump_card) {
+                document.getElementById('trumpCard').textContent = 
+                    `${gameState.trump_card.rank}${gameState.trump_card.suit}`;
+            }
+            document.getElementById('deckCount').textContent = `Колода: ${gameState.deck_count}`;
+
+            // Фаза
+            const phaseMap = {
+                'attack': 'Атака',
+                'defend': 'Защита'
+            };
+            document.getElementById('phaseText').textContent = phaseMap[gameState.phase] || gameState.phase;
+            document.getElementById('turnIndicator').textContent = gameState.your_turn ? '✅' : '❌';
+
+            // Стол
+            renderTable();
+
+            // Твои карты
+            renderHand();
+
+            // Кнопки
+            updateButtons();
+        }
+
+        function renderTable() {
+            const tableArea = document.getElementById('tableArea');
+            tableArea.innerHTML = '';
+
+            if (gameState.table.length === 0) {
+                tableArea.innerHTML = '<p style="opacity: 0.5;">Карты на столе появятся здесь</p>';
+                return;
+            }
+
+            gameState.table.forEach((pair, index) => {
+                const pairDiv = document.createElement('div');
+                pairDiv.className = 'card-pair';
+
+                // Атакующая карта
+                const attackCard = createCardElement(pair[0]);
+                pairDiv.appendChild(attackCard);
+
+                // Защищающая карта
+                if (pair[1]) {
+                    const defendCard = createCardElement(pair[1]);
+                    pairDiv.appendChild(defendCard);
+                } else if (gameState.phase === 'defend' && !gameState.is_attacker) {
+                    // Место для защиты
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'card';
+                    placeholder.style.border = '2px dashed #ffd700';
+                    placeholder.style.background = 'rgba(255, 215, 0, 0.1)';
+                    placeholder.onclick = () => defendCard(index);
+                    pairDiv.appendChild(placeholder);
+                }
+
+                tableArea.appendChild(pairDiv);
+            });
+        }
+
+        function createCardElement(card) {
+            const div = document.createElement('div');
+            const isRed = card.suit === '♥' || card.suit === '♦';
+            div.className = `card ${isRed ? 'red' : 'black'}`;
+            
+            div.innerHTML = `
+                <div class="card-rank">${card.rank}</div>
+                <div class="card-suit">${card.suit}</div>
+                <div class="card-rank">${card.rank}</div>
+            `;
+
+            return div;
+        }
+
+        function renderHand() {
+            const handDiv = document.getElementById('playerHand');
+            handDiv.innerHTML = '';
+
+            gameState.your_hand.forEach(card => {
+                const cardEl = createCardElement(card);
+                cardEl.onclick = () => selectCard(card);
+                
+                if (selectedCard && selectedCard.rank === card.rank && 
+                    selectedCard.suit === card.suit) {
+                    cardEl.classList.add('selected');
+                }
+
+                handDiv.appendChild(cardEl);
+            });
+        }
+
+        function selectCard(card) {
+            selectedCard = card;
+            renderHand();
+
+            // Если атакующий - атакуем
+            if (gameState.is_attacker && gameState.your_turn) {
+                attackWithCard(card);
+            }
+        }
+
+        async function attackWithCard(card) {
+            const response = await fetch(`${API_URL}/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: userId,
+                    action: {
+                        type: 'attack',
+                        card: card
+                    }
+                })
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                selectedCard = null;
+                await updateGameState();
+            } else {
+                alert('Нельзя подкинуть эту карту!');
+            }
+        }
+
+        async function defendCard(attackIndex) {
+            if (!selectedCard) {
+                alert('Выберите карту для защиты!');
+                return;
+            }
+
+            const response = await fetch(`${API_URL}/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: userId,
+                    action: {
+                        type: 'defend',
+                        card: selectedCard,
+                        attack_index: attackIndex
+                    }
+                })
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                selectedCard = null;
+                await updateGameState();
+            } else {
+                alert('Эта карта не бьёт!');
+            }
+        }
+
+        async function takeCards() {
+            const response = await fetch(`${API_URL}/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: userId,
+                    action: { type: 'take' }
+                })
+            });
+
+            await updateGameState();
+        }
+
+        async function endTurn() {
+            const response = await fetch(`${API_URL}/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: userId,
+                    action: { type: 'end_turn' }
+                })
+            });
+
+            await updateGameState();
+        }
+
+        function updateButtons() {
+            const takeBtn = document.getElementById('takeBtn');
+            const doneBtn = document.getElementById('doneBtn');
+
+            // Кнопка "Взять"
+            takeBtn.disabled = !(gameState.phase === 'defend' && 
+                                !gameState.is_attacker && 
+                                gameState.table.length > 0);
+
+            // Кнопка "Бито"
+            const allDefended = gameState.table.every(pair => pair[1] !== null);
+            doneBtn.disabled = !(gameState.is_attacker && 
+                                gameState.table.length > 0 && 
+                                allDefended);
+        }
+
+        function showWinner() {
+            const winnerScreen = document.getElementById('winnerScreen');
+            const winnerTitle = document.getElementById('winnerTitle');
+            const winnerText = document.getElementById('winnerText');
+
+            if (gameState.winner === userId) {
+                winnerTitle.textContent = '🎉 Победа!';
+                winnerText.textContent = 'Вы выиграли!';
+            } else {
+                winnerTitle.textContent = '😔 Поражение';
+                winnerText.textContent = 'В следующий раз повезёт!';
+            }
+
+            winnerScreen.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
